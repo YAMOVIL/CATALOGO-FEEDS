@@ -1,0 +1,32 @@
+name: Feeds catalogo YAMOVIL
+on:
+  schedule:
+    - cron: "17 */4 * * *"   # cada 4 horas
+  workflow_dispatch: {}       # botón "Run workflow" para lanzarlo a mano
+  push:
+    branches: [main]
+    paths: ["build_feeds.py", ".github/workflows/feeds.yml"]
+permissions:
+  contents: write
+concurrency:
+  group: feeds
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generar feeds
+        run: python3 build_feeds.py
+      - name: Publicar en la rama "feeds"
+        run: |
+          cd output
+          git init -q -b feeds
+          git config user.name "yamovil-feeds-bot"
+          git config user.email "feeds-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Feeds actualizados $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" feeds
